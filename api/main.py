@@ -439,6 +439,15 @@ async def plan_move(request: Request):
     phone_plan()
     return {"ok": True}
 
+def short_why(w):
+    """Phone wording: a plain action instead of a stats line (same shortening as web/src/pages/Plan.tsx)."""
+    r = re.match(r"^Brings \+(\d+) followers a take \(you usually get \+(\d+)\)", w)
+    return f"+{r[1]} followers a take (usual +{r[2]})" if r else "Fewer followers last time: rest it" if w.startswith("Last take got") else w
+
+assert short_why("Last take got +2 followers, less than the one before. Give it a rest.") == "Fewer followers last time: rest it"
+assert short_why("Brings +2 followers a take (you usually get +5).") == "+2 followers a take (usual +5)"
+assert short_why("Do now. 670K views for @x.") == "Do now. 670K views for @x."
+
 def phone_plan():
     """Read-only copy of the plan for your phone, so the Mac can be off: iCloud Drive/Content Hub/plan.html.
     Rewritten after every plan change. Demo mode writes demo/data/plan.html instead, never iCloud."""
@@ -452,30 +461,41 @@ def phone_plan():
             mine = ""
         done = {d["key"]: d["times"] for d in p["dances"]}
         def item(x):
-            name = e(x["name"])
+            name, why = e(x["name"]), x.get("why") or ""
             who = x.get("author") or mine
             if x.get("video_id") and who:  # the TikTok app only opens links with the @handle in them
-                name = f'<a href="https://www.tiktok.com/@{e(who)}/video/{e(x["video_id"])}">{name}</a>'
-            tag = f'<span class="done">Done {done[x["key"]]}x</span>' if x["key"] in done else '<span class="learn">Learn</span>'
-            return f"<li>{name} {tag}" + (f"<small>{e(x['why'])}</small>" if x.get("why") else "") + "</li>"
+                name = f'<a class="go" href="https://www.tiktok.com/@{e(who)}/video/{e(x["video_id"])}">{name}</a>'
+            st = re.match(r"(Do now|Still big|Slow)\. ?", why)
+            pills = (f'<b class="p {st[1].split()[0].lower()}">{st[1]}</b>' if st else "")
+            pills += f'<b class="p done">Done {done[x["key"]]}x</b>' if x["key"] in done else '<b class="p learn">Learn</b>'
+            rest = e(short_why(why[st.end():] if st else why))
+            return f'<li>{name}<span class="row">{pills}</span>' + (f"<small>{rest}</small>" if rest else "") + "</li>"
         days = ""
-        for d in p["days"]:
+        for n, d in enumerate(p["days"]):
             day = sorted((x for x in p["planned"] if x["date"] == d["date"]), key=lambda x: x["slot"])
             bak = [x for x in p["backups"] if x["date"] == d["date"]]
             if day or bak:
-                label = pd.Timestamp(d["date"]).strftime("%a %b %-d")
-                days += (f"<section><h2>{label}</h2><ol>{''.join(map(item, day))}</ol>"
-                         + (f"<h3>Backups</h3><ul>{''.join(map(item, bak))}</ul>" if bak else "") + "</section>")
+                label = pd.Timestamp(d["date"]).strftime("%a %b %-d") + (" · Today" if n == 0 else " · Tomorrow" if n == 1 else "")
+                body = (f"<ol>{''.join(map(item, day))}</ol>"
+                        + (f"<details><summary>Backups ({len(bak)})</summary><ul>{''.join(map(item, bak))}</ul></details>" if bak else ""))
+                days += (f'<section class="{"today" if n == 0 else ""}"><h2>{label}</h2>{body}</section>' if n < 2 else
+                         f'<section><details><summary class="h2">{label}</summary>{body}</details></section>')  # later days fold away
         page = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plan</title><style>
-:root{{color-scheme:light dark;--bg:#fff;--fg:#111;--muted:#666;--card:#f3f3f5;--good:#0a7f5a}}
-@media (prefers-color-scheme:dark){{:root{{--bg:#0b0b0d;--fg:#eee;--muted:#999;--card:#18181b;--good:#3ddc97}}}}
-body{{background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif;margin:0;padding:16px}}
-section{{background:var(--card);border-radius:12px;padding:12px 16px;margin:12px 0}}
-h1{{margin:0}}h2{{margin:0 0 6px;font-size:18px}}h3{{margin:10px 0 4px;font-size:14px;color:var(--muted)}}
-ol,ul{{margin:0;padding-left:20px}}li{{margin:6px 0;overflow-wrap:anywhere}}a{{color:inherit}}
-small{{display:block;color:var(--muted);font-size:13px}}.done{{color:var(--muted);font-size:13px}}
-.learn{{color:var(--good);font-weight:700;font-size:13px}}p{{color:var(--muted)}}
+:root{{color-scheme:light dark;--bg:#fff;--fg:#111;--muted:#666;--card:#f3f3f5;--good:#0a7f5a;--warn:#a15c00;--line:#ddd}}
+@media (prefers-color-scheme:dark){{:root{{--bg:#0b0b0d;--fg:#eee;--muted:#9a9a9f;--card:#18181b;--good:#3ddc97;--warn:#f5b042;--line:#2a2a2e}}}}
+body{{background:var(--bg);color:var(--fg);font:17px/1.35 -apple-system,system-ui,sans-serif;margin:0;padding:16px 16px 40px;max-width:560px;margin-inline:auto}}
+h1{{margin:0;font-size:28px}}p{{color:var(--muted);margin:4px 0 12px;font-size:14px}}
+section{{background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0}}
+section.today{{border:2px solid var(--good)}}
+h2,summary.h2{{margin:0 0 4px;font-size:19px;font-weight:700}}summary{{cursor:pointer;color:var(--muted);font-size:15px;padding:6px 0}}
+summary.h2{{color:var(--fg)}}
+ol,ul{{margin:0;padding:0;list-style:none}}li{{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}}li:first-child{{border-top:0}}
+a.go{{color:var(--fg);text-decoration:none;font-weight:600;display:block;padding:2px 0}}a.go::before{{content:"\\25B6\\FE0E";margin-right:6px;color:var(--good)}}
+.row{{display:flex;gap:6px;margin:4px 0 2px;flex-wrap:wrap}}
+.p{{font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;background:var(--line);color:var(--muted)}}
+.p.learn,.p.do{{background:var(--good);color:var(--bg)}}.p.still{{background:var(--warn);color:var(--bg)}}
+small{{display:block;color:var(--muted);font-size:14px}}
 </style></head><body><h1>Plan</h1><p>Updated {time.strftime("%b %-d, %-I:%M %p")}. Read-only: change it on the Mac.</p>
 {days or "<p>Nothing planned yet.</p>"}</body></html>"""
         out = (INBOX.parent if BASE == ROOT and INBOX.parent.is_dir() else BASE / "data") / "plan.html"
