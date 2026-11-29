@@ -11,3 +11,5 @@ data/inbox.err
 data/dashboard.log
 data/web.log
 demo/data/
+.claude/
+.github/
