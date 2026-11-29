@@ -9,14 +9,14 @@ You need Python 3.12 and Node 22.
 ```
 git clone https://github.com/bhdang04/content-hub && cd content-hub
 pip install pandas==2.2.2 fastapi==0.165.0 uvicorn httpx==0.27.0
-./run.sh demo        # then open http://127.0.0.1:5173
+./run.sh demo        # then open http://127.0.0.1:5180
 ```
 The demo makes a fake account (`demo/make.py`) in `demo/data/`. It never reads real data. Videos show as grey "Demo video" boxes because the IDs are fake.
 
 ## Use it with your own account
 1. In TikTok Studio, export the **past 365 days** zips: Overview, Content, Followers, Viewers.
 2. Put them in `data/raw/year/`. Put a past-7-days export in `data/raw/week/` if you want the "did the advice work?" check. `data/` is git-ignored, so your numbers never get committed.
-3. Run `./run.sh`, then open http://127.0.0.1:5173.
+3. Run `./run.sh`, then open http://127.0.0.1:5180.
 
 Per-post data (new followers per video, watch time, sounds) comes from the Studio analytics pages. It's loaded with `./run.sh import` from `data/raw/studio/*.jsonl`. Without it, the Home, Videos and Patterns pages still work from the zips.
 

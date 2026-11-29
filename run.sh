@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Content Hub. Localhost only unless you run "phone"; your data stays on this Mac.
-#   ./run.sh              dashboard: API on 127.0.0.1:8000, open http://127.0.0.1:5173 (Ctrl+C stops both)
+#   ./run.sh              dashboard: API on 127.0.0.1:8000, open http://127.0.0.1:5180 (Ctrl+C stops both)
 #   ./run.sh demo         dashboard on fake data (demo/data/), never opens your real data/
 #   ./run.sh phone        same, plus open it on your phone on the same Wi-Fi (anyone on that Wi-Fi can see it)
 #   ./run.sh analyze      text report: views, engagement, followers, viewers
@@ -60,7 +60,7 @@ PLIST_END
   <key>StandardErrorPath</key><string>$PWD/data/dashboard.log</string>
 </dict></plist>
 PLIST_END
-    echo "Dashboard will start at every login (http://127.0.0.1:5173). Log: data/dashboard.log. Undo: ./run.sh login-off"
+    echo "Dashboard will start at every login (http://127.0.0.1:5180). Log: data/dashboard.log. Undo: ./run.sh login-off"
     echo "Not started now (run ./run.sh or log out/in). Window: Safari > File > Add to Dock, then Dock icon > Options > Open at Login."
     exit 0 ;;
   demo) python3 demo/make.py; export CONTENT_HUB_DEMO=1 VITE_DEMO=1 ;;  # VITE_DEMO: pages show a box for fake videos
@@ -75,7 +75,7 @@ API=$!
 trap 'kill $API 2>/dev/null' EXIT
 cd web
 if [ "${1:-}" = phone ]; then
-  echo "On your phone (same Wi-Fi): http://$(ipconfig getifaddr en0 || echo '<this Mac IP>'):5173"
+  echo "On your phone (same Wi-Fi): http://$(ipconfig getifaddr en0 || echo '<this Mac IP>'):5180"
   exec npm run dev -- --host 0.0.0.0  # API stays on 127.0.0.1; only Vite listens on Wi-Fi
 fi
 npm run dev

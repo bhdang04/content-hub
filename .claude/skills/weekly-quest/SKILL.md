@@ -9,7 +9,7 @@ Rule (Brian, Nov 20 2026): Brian clicks, Claude only reads. Never navigate, clic
 Never fetch anything from a TikTok page. One read per page Brian opened.
 
 ## Setup
-1. `tabs_context_mcp` with `createIfEmpty: true`. Ask Brian to open `http://127.0.0.1:5173/#quest` in that
+1. `tabs_context_mcp` with `createIfEmpty: true`. Ask Brian to open `http://127.0.0.1:5180/#quest` in that
    Claude window (start `./run.sh` first if the dashboard isn't up). His quest links open in a tab named "tiktok"
    in the same group.
 2. Say one line: "Tap step 1."

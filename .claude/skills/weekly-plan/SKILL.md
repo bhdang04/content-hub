@@ -16,4 +16,4 @@ Rule: make a Gmail draft only. Never send it; Brian sends it himself.
    - subject: `Content Hub: week of <next Monday, e.g. Nov 23>`
    - body: the printed text from "This week" to the end, unchanged
 3. Tell Brian in one or two lines: how many dances were added, and that the draft is in Gmail.
-   Changes to the week go on the Plan page (http://127.0.0.1:5173/#plan).
+   Changes to the week go on the Plan page (http://127.0.0.1:5180/#plan).
