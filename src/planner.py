@@ -39,6 +39,16 @@ def fill(days, taken, new, old, per_day=3, new_per_day=1):
     return added, extra
 
 
+FLOP_VIEWS, FLOP_FOLLOWERS = 2000, 1  # shortcut: one fixed bar for every dance, make it relative to your usual once there is more data
+
+
+def flops(rows):
+    """rows: (key, posted_at, views, new_followers) per post. A dance is a flop when its latest take got
+    under FLOP_VIEWS views and at most FLOP_FOLLOWERS followers. Missing numbers (NaN) never count as a flop."""
+    last = {k: (v, f) for k, _, v, f in sorted(rows, key=lambda r: r[1])}
+    return {k for k, (v, f) in last.items() if v < FLOP_VIEWS and f <= FLOP_FOLLOWERS}
+
+
 def email(days, planned, results, old_keys):
     """Short plain text: this week's results + how much of next week is planned. The dances themselves
     (with a play button each) are on the Plan page."""
@@ -66,5 +76,8 @@ _add, _ex = fill(["d1", "d2"], {("d2", 0): "b"}, _n, _o, per_day=2)
 assert _add == [("d1", 0, "a", "a"), ("d1", 1, "w", "w"), ("d2", 1, "x", "x")], _add  # d2 already has a new one (b)
 assert _ex == {"d1": [_n[2], _o[2]], "d2": [_n[3], _o[3]]}, _ex
 assert fill(["d1"], {}, [], _o[:1] + _o[:1], per_day=3)[0] == [("d1", 0, "w", "w")]  # out of both: slots stay empty
+_nan = float("nan")
+assert flops([("a", 1, 950, 0), ("b", 1, 7000, 6), ("c", 1, 500, 0), ("c", 2, 9000, 20), ("d", 1, 900, _nan), ("e", 1, _nan, 0)]) == {"a"}
+assert flops([("a", 1, 9000, 20), ("a", 2, 900, 1)]) == {"a"}  # latest take decides, not the best one
 assert email(["2026-11-23"], [{"date": "2026-11-23", "key": "w"}, {"date": "2026-11-30", "key": "a"}],
              {"from": "2026-11-16", "to": "2026-11-22", "posts": 0}, {"w"}).endswith("1 dances planned (0 new, 1 refilms). Tap any of them on the Plan page to watch it.")

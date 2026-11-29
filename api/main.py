@@ -304,6 +304,8 @@ def plan():
     from picker import rank
     mine = df[df["is_ad"] == 0].assign(credit=lambda x: x["title"].map(credit))
     mine["key"] = [dance_key(m, t) for m, t in zip(mine["music_id"], mine["title"])]
+    from planner import flops
+    flop = sorted(flops(zip(mine["key"], mine["posted_at"], mine["views"], mine["new_followers"])))
     views = {v: count(n) for v, n in trend_views} | dict(zip(comp["video_id"], comp["views"]))
     rk = rank(mine, [w for w in want if not w["done"]], list(d["key"]), {w["key"] for w in liked},
               {(c or f"@{a}").lower() for c, a in nope}, views)
@@ -322,6 +324,7 @@ def plan():
         "days": [{"date": x, "posted": int(posted.get(x, 0))} for x in days],
         "ideas": want,
         "planned": rows(planned),
+        "flops": flop,  # dances whose last take flopped: plan/fill drops them
         "backups": rows(backups),
         "shortlist": rows(short.assign(planned=short["key"].isin(planned["key"]), checked=short["key"].isin(checked))),
         "dances": rows(d.sort_values("best_views", ascending=False)),
@@ -487,13 +490,28 @@ def plan_fill():
     Never touches a slot you filled."""
     from planner import fill, next_week
     p, days = plan(), next_week()
+    norm = lambda k: " ".join(re.sub(r"[^\w@| ]", "", k).split())  # Favorites drops the "&" from a credit, Studio keeps it
+    bad_keys = {norm(k) for k in p["flops"]}
+    bad_sounds = {k.split("|")[0] for k in p["flops"]}
+    bad = lambda k: norm(k) in bad_keys or (k.endswith("|") and k.split("|")[0] in bad_sounds)  # no credit = the sound's general dance
+    dropped = [x for x in p["planned"] if bad(x["key"])]  # filled before the post flopped
+    if dropped:
+        con = plan_db()
+        try:
+            with con:  # a dance you ticked off stays
+                con.executemany("DELETE FROM plan WHERE date = ? AND dance_key = ? AND NOT EXISTS (SELECT 1 FROM plan_done d WHERE d.date = plan.date AND d.dance_key = plan.dance_key)",
+                                [(x["date"], x["key"]) for x in dropped])
+        finally:
+            con.close()
+        p = plan()
     done = {d["key"] for d in p["dances"]}
     cut = time.time() - 14 * 86400
     named = lambda i: i | {"label": f"{i['label']}, dc {i['credit']}" if i["credit"] else i["label"]}  # same song, other dance
     best = lambda xs: sorted(xs, key=lambda x: -(x.get("score") or 0))  # step 9 picker score
-    new = [s for s in p["shortlist"] if s["key"] not in done] + best(named(i) for i in p["ideas"] if not i["done"])
-    old = [s for s in p["shortlist"] if s["key"] in done] + best(
-        d for d in p["dances"] if d["last_posted"] < cut - (14 * 86400 if d["tired"] else 0))  # tired: rest 4 weeks
+    ok = lambda x: not bad(x["key"])
+    new = [s for s in p["shortlist"] if s["key"] not in done and ok(s)] + best(named(i) for i in p["ideas"] if not i["done"] and ok(i))
+    old = [s for s in p["shortlist"] if s["key"] in done and ok(s)] + best(
+        d for d in p["dances"] if ok(d) and d["last_posted"] < cut - (14 * 86400 if d["tired"] else 0))  # tired: rest 4 weeks
     added, extra = fill(days, {(x["date"], x["slot"]): x["key"] for x in p["planned"]}, new, old)
     con = plan_db()
     try:
@@ -505,7 +523,7 @@ def plan_fill():
     finally:
         con.close()
     phone_plan()
-    return {"added": len(added), "days": days}
+    return {"added": len(added), "days": days, "dropped": len(dropped)}
 
 @app.get("/api/weekly")
 def weekly():
