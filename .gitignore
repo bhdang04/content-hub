@@ -9,4 +9,5 @@ data/hub.db
 data/inbox.log
 data/inbox.err
 data/dashboard.log
+data/web.log
 demo/data/
