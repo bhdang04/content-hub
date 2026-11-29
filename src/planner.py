@@ -1,6 +1,7 @@
 """Weekly planner (README v2 step 8): fill next week's empty Plan slots, pick backups, and write the weekly email.
 Each day: 1 new dance to learn + refilms of old dances (Brian learns 1-2 new a day, mostly refilms).
 Pure functions; api/main.py feeds them the Plan data. Run it all with ./run.sh plan."""
+import time
 from datetime import date, timedelta
 
 
@@ -49,6 +50,19 @@ def flops(rows):
     return {k for k, (v, f) in last.items() if v < FLOP_VIEWS and f <= FLOP_FOLLOWERS}
 
 
+STALE_DAYS = 30  # shortcut: one fixed cutoff for every dance, tune it once there is more week-by-week data
+
+
+def stale(video_id, now=None):
+    """True when the source video is older than STALE_DAYS. TikTok ids hold the post time (id >> 32 = unix seconds).
+    No id or a non-number: not stale (never hide a dance just because we can't date it)."""
+    try:
+        posted = int(video_id) >> 32
+    except (TypeError, ValueError):
+        return False
+    return ((now or time.time()) - posted) / 86400 > STALE_DAYS
+
+
 def email(days, planned, results, old_keys):
     """Short plain text: this week's results + how much of next week is planned. The dances themselves
     (with a play button each) are on the Plan page."""
@@ -79,5 +93,9 @@ assert fill(["d1"], {}, [], _o[:1] + _o[:1], per_day=3)[0] == [("d1", 0, "w", "w
 _nan = float("nan")
 assert flops([("a", 1, 950, 0), ("b", 1, 7000, 6), ("c", 1, 500, 0), ("c", 2, 9000, 20), ("d", 1, 900, _nan), ("e", 1, _nan, 0)]) == {"a"}
 assert flops([("a", 1, 9000, 20), ("a", 2, 900, 1)]) == {"a"}  # latest take decides, not the best one
+_now = 1_800_000_000
+_vid = lambda days: (_now - days * 86400) << 32
+assert not stale(_vid(29), _now) and stale(_vid(31), _now)
+assert not stale(None) and not stale("") and not stale(float("nan"))  # can't date it: keep it
 assert email(["2026-11-23"], [{"date": "2026-11-23", "key": "w"}, {"date": "2026-11-30", "key": "a"}],
              {"from": "2026-11-16", "to": "2026-11-22", "posts": 0}, {"w"}).endswith("1 dances planned (0 new, 1 refilms). Tap any of them on the Plan page to watch it.")

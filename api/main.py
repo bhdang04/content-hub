@@ -488,7 +488,7 @@ def plan_fill():
     """Fill next week's empty slots: 1 new dance + 2 refilms a day, then 1 new + 1 refilm backup a day.
     New: your list, ✓ Trending, Saved, Competitor. Refilms: your list, then your best dances not posted in 14 days.
     Never touches a slot you filled."""
-    from planner import fill, next_week
+    from planner import fill, next_week, stale
     p, days = plan(), next_week()
     norm = lambda k: " ".join(re.sub(r"[^\w@| ]", "", k).split())  # Favorites drops the "&" from a credit, Studio keeps it
     bad_keys = {norm(k) for k in p["flops"]}
@@ -509,7 +509,7 @@ def plan_fill():
     named = lambda i: i | {"label": f"{i['label']}, dc {i['credit']}" if i["credit"] else i["label"]}  # same song, other dance
     best = lambda xs: sorted(xs, key=lambda x: -(x.get("score") or 0))  # step 9 picker score
     ok = lambda x: not bad(x["key"])
-    new = [s for s in p["shortlist"] if s["key"] not in done and ok(s)] + best(named(i) for i in p["ideas"] if not i["done"] and ok(i))
+    new = [s for s in p["shortlist"] if s["key"] not in done and ok(s)] + best(named(i) for i in p["ideas"] if not i["done"] and ok(i) and (i["source"] == "Trending" or not stale(i["video_id"])))  # old source video: skip; your ✓ stays
     old = [s for s in p["shortlist"] if s["key"] in done and ok(s)] + best(
         d for d in p["dances"] if ok(d) and d["last_posted"] < cut - (14 * 86400 if d["tired"] else 0))  # tired: rest 4 weeks
     added, extra = fill(days, {(x["date"], x["slot"]): x["key"] for x in p["planned"]}, new, old)
