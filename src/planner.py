@@ -63,6 +63,24 @@ def stale(video_id, now=None):
     return ((now or time.time()) - posted) / 86400 > STALE_DAYS
 
 
+def stage(video_id, views, now=None):
+    """One plain label for a dance idea from the source video's age and its average views per day.
+    shortcut: one read of the counts, so it can't see a dance speeding up or cooling; use dated re-reads for that.
+    No views (0 = a pasted link with no counts) and older than a week: no label."""
+    try:
+        age = ((now or time.time()) - (int(video_id) >> 32)) / 86400
+    except (TypeError, ValueError):
+        return ""
+    if age <= 7:
+        return "Do now"
+    if not views or views != views:  # none, 0 or NaN
+        return ""
+    per_day = views / age
+    if per_day < 5000:
+        return "Slow"
+    return "Do now" if age <= 21 else "Still big"
+
+
 def email(days, planned, results, old_keys):
     """Short plain text: this week's results + how much of next week is planned. The dances themselves
     (with a play button each) are on the Plan page."""
@@ -97,5 +115,8 @@ _now = 1_800_000_000
 _vid = lambda days: (_now - days * 86400) << 32
 assert not stale(_vid(29), _now) and stale(_vid(31), _now)
 assert not stale(None) and not stale("") and not stale(float("nan"))  # can't date it: keep it
+assert stage(_vid(3), 0, _now) == "Do now" and stage(_vid(10), 0, _now) == "" and stage(None, 9e9) == ""
+assert stage(_vid(10), 80_000, _now) == "Do now" and stage(_vid(30), 300_000, _now) == "Still big"
+assert stage(_vid(10), 20_000, _now) == "Slow" and stage(_vid(10), float("nan"), _now) == ""
 assert email(["2026-11-23"], [{"date": "2026-11-23", "key": "w"}, {"date": "2026-11-30", "key": "a"}],
              {"from": "2026-11-16", "to": "2026-11-22", "posts": 0}, {"w"}).endswith("1 dances planned (0 new, 1 refilms). Tap any of them on the Plan page to watch it.")

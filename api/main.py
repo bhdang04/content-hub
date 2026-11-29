@@ -318,7 +318,9 @@ def plan():
     planned["video_id"], backups["video_id"] = planned["key"].map(vid), backups["key"].map(vid)
     by = {w["key"]: w.get("author") for w in want} | dict.fromkeys(own)  # None = your own video
     planned["author"], backups["author"] = planned["key"].map(by), backups["key"].map(by)
-    why = {k: r["why"] for k, r in rk.items()}
+    from planner import stage
+    label = {w["key"]: stage(w["video_id"], views.get(w["video_id"])) for w in want if not w["done"]}
+    why = {k: ". ".join(filter(None, [label.get(k), r["why"]])) for k, r in rk.items()}  # shows on Plan + phone copy
     planned["why"], backups["why"] = planned["key"].map(why), backups["key"].map(why)
     return clean({
         "days": [{"date": x, "posted": int(posted.get(x, 0))} for x in days],
