@@ -48,7 +48,8 @@ def _():
 def _():
     r = c.get("/api/posttext", params={"name": "No Hands Dance"})
     assert r.status_code == 200, r.text[:200]
-    assert r.json()["text"].startswith("no hands dance · no hands dance tutorial · no hands trend"), r.json()["text"][:120]
+    assert r.json()["variants"] == "no hands dance · no hands dance tutorial · no hands trend", r.json()["variants"]
+    assert "kiss kiss" not in r.json()["text"] and "talking bodies" not in r.json()["text"]
     assert c.get("/api/posttext", params={"name": "x" * 101}).status_code == 400
 
 
