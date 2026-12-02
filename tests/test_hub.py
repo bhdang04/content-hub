@@ -44,6 +44,14 @@ def _():
         assert r.status_code == 200, (p, r.status_code, r.text[:200])
 
 
+@test("post text: name variants first, hashtags from captions, long name refused")
+def _():
+    r = c.get("/api/posttext", params={"name": "No Hands Dance"})
+    assert r.status_code == 200, r.text[:200]
+    assert r.json()["text"].startswith("no hands dance · no hands dance tutorial · no hands trend"), r.json()["text"][:120]
+    assert c.get("/api/posttext", params={"name": "x" * 101}).status_code == 400
+
+
 @test("demo fill: next week has 3 a day, 1 of them new, each with a reason")
 def _():
     p = c.get("/api/plan").json()
