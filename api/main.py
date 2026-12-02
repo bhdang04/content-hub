@@ -210,6 +210,21 @@ def posts():
     df = studio()
     return rows(df[["video_id", "posted", "title", "length_s", "is_ad", "drop_second", "gap_days", *NUMS]])
 
+@app.get("/api/posttext")
+def posttext(name: str = ""):
+    """Hidden text + hashtags to paste when you post, from your videos' search terms (src/posttext.py)."""
+    from posttext import post_text
+    if len(name) > 100:
+        raise HTTPException(400, "name too long")
+    df = studio()
+    df = df[df["is_ad"] == 0]
+    try:
+        from quest import me
+        handle = me()
+    except SystemExit:  # no Content export yet
+        handle = ""
+    return post_text(zip(df["title"], df["views"], df["search_terms"]), name, handle)
+
 @app.get("/api/posts/{video_id}")
 def post(video_id: str):
     if not video_id.isdigit():
