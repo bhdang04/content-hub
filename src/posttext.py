@@ -4,33 +4,41 @@ import re
 from collections import Counter, defaultdict
 
 
+NOT_GENERAL = {"no hands dance"}  # shortcut: a hand-kept list of one-dance terms the 3-sound bar lets through; add to it as they show up
+MIN_SOUNDS = 3  # shortcut: fixed bar; lower it if too few terms survive, raise it if song names leak in
+
+
 def post_text(posts, name="", handle="", terms=25, tags=5):
-    """posts: (title, views, [(search term, share of that video's views)]) per video.
-    Hidden text = name variants, then search terms (seen on 2+ videos) ranked by views they brought, then your handle.
-    Hashtags = the ones you use most (ties: more views). Returns {"text": "a · b · c", "hashtags": "#x #y"}."""
-    score, posts_with, used, seen = defaultdict(float), Counter(), Counter(), defaultdict(float)
-    for title, views, found in posts:
+    """posts: (title, views, [(search term, share of that video's views)], sound id) per video.
+    General terms only: a term must show up on videos using MIN_SOUNDS different sounds, so one dance's song name stays out.
+    Returns {"variants": "name dance · name dance tutorial · name trend", "text": "general terms · handle", "hashtags": "#x #y"};
+    terms ranked by the views they brought, hashtags = the ones you use most (ties: more views)."""
+    score, sounds_with, used, seen = defaultdict(float), defaultdict(set), Counter(), defaultdict(float)
+    for title, views, found, sound in posts:
         views = views or 0
         for term, share in found or []:
             t = " ".join(term.lower().split())
             score[t] += share * views
-            posts_with[t] += 1
+            sounds_with[t].add(sound)
         for tag in set(re.findall(r"#\w+", title or "")):
             used[tag.lower()] += 1
             seen[tag.lower()] += views
     base = re.sub(r"\s+(dance|trend)$", "", " ".join(name.lower().split()))  # "no hands dance" -> "no hands"
     mine = [f"{base} dance", f"{base} dance tutorial", f"{base} trend"] if base else []
-    ranked = [t for t, _ in sorted(score.items(), key=lambda x: -x[1]) if t and t not in mine and posts_with[t] >= 2]  # one-video terms are usually another song's name
-    text = mine + ranked[:terms] + ([handle] if handle else [])
+    ranked = [t for t, _ in sorted(score.items(), key=lambda x: -x[1]) if t and t not in mine and t not in NOT_GENERAL and len(sounds_with[t]) >= MIN_SOUNDS]
+    text = ranked[:terms] + ([handle] if handle else [])
     top = sorted(used, key=lambda t: (-used[t], -seen[t]))[:tags]
-    return {"text": " · ".join(text), "hashtags": " ".join(top)}
+    return {"variants": " · ".join(mine), "text": " · ".join(text), "hashtags": " ".join(top)}
 
 
 # self-check
-_p = [("a #cali #easy", 1000, [("Easy Dance", 0.5), ("solo dance", 0.1), ("other song dance", 0.9)]),
-      ("b #cali", 10, [("easy  dance", 1.0), ("Solo Dance", 1.0)]),
-      ("c #solo", None, None)]
+_p = [("a #cali #easy", 1000, [("Easy Dance", 0.5), ("solo dance", 0.1), ("kiss kiss dance", 0.9)], "s1"),
+      ("b #cali", 10, [("easy  dance", 1.0), ("Solo Dance", 1.0), ("kiss kiss dance", 1.0)], "s2"),
+      ("c #solo", 5, [("easy dance", 0.2), ("solo dance", 0.2)], "s3"),
+      ("d", None, None, "s1")]
 _r = post_text(_p, "No Hands Dance", "me", terms=5, tags=2)
-assert _r["text"] == "no hands dance · no hands dance tutorial · no hands trend · easy dance · solo dance · me", _r
+assert _r["variants"] == "no hands dance · no hands dance tutorial · no hands trend", _r
+assert _r["text"] == "easy dance · solo dance · me", _r  # "kiss kiss dance" is on 2 sounds only
 assert _r["hashtags"] == "#cali #easy", _r
-assert post_text([], "") == {"text": "", "hashtags": ""}
+assert "no hands dance" not in post_text([("t", 9, [("No Hands Dance", 1.0)], s) for s in "abc"])["text"]  # NOT_GENERAL
+assert post_text([], "") == {"variants": "", "text": "", "hashtags": ""}
