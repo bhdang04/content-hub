@@ -223,7 +223,7 @@ def posttext(name: str = ""):
         handle = me()
     except SystemExit:  # no Content export yet
         handle = ""
-    return post_text(zip(df["title"], df["views"], df["search_terms"]), name, handle)
+    return post_text(zip(df["title"], df["views"], df["search_terms"], df["music_id"]), name, handle)
 
 @app.get("/api/posts/{video_id}")
 def post(video_id: str):
