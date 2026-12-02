@@ -8,8 +8,9 @@ import PlanPage from "./pages/Plan";
 import LibraryPage from "./pages/Library";
 import CompetitorsPage from "./pages/Competitors";
 import QuestPage from "./pages/Quest";
+import PostTextPage from "./pages/PostText";
 
-const ALL = { home: "Home", plan: "Plan", library: "Library", competitors: "Competitors", quest: "Quest", videos: "Videos", patterns: "Patterns" } as const;
+const ALL = { home: "Home", plan: "Plan", library: "Library", competitors: "Competitors", quest: "Quest", posttext: "Post text", videos: "Videos", patterns: "Patterns" } as const;
 type Page = keyof typeof ALL;
 // demo (./run.sh demo) has no Quest: it reads your real TikTok tabs, which a demo viewer doesn't have
 const PAGES: Partial<typeof ALL> = import.meta.env.VITE_DEMO === "1" ? (({ quest: _, ...rest }) => rest)(ALL) : ALL;
@@ -55,6 +56,7 @@ export default function App() {
         {!video && page === "library" && <LibraryPage version={version} />}
         {!video && page === "competitors" && <CompetitorsPage version={version} />}
         {!video && page === "quest" && <QuestPage version={version} />}
+        {!video && page === "posttext" && <PostTextPage version={version} />}
         </motion.div>
         </AnimatePresence>
       </main>
